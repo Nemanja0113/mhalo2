@@ -13,7 +13,41 @@ use icicle_core::{
 };
 use maybe_rayon::iter::IntoParallelRefIterator;
 use maybe_rayon::iter::ParallelIterator;
-use std::{env, mem};
+use std::{env, mem, sync::OnceLock};
+
+/// Global GPU stream for reuse across operations
+static GLOBAL_GPU_STREAM: OnceLock<IcicleStream> = OnceLock::new();
+
+/// Get or create the global GPU stream
+/// This avoids the overhead of creating/destroying streams for each operation
+#[cfg(feature = "gpu-accelerated")]
+pub fn get_global_gpu_stream() -> &'static IcicleStream {
+    GLOBAL_GPU_STREAM.get_or_init(|| {
+        IcicleStream::create().expect("Failed to create global GPU stream")
+    })
+}
+
+/// Initialize the global GPU stream (call this once at startup)
+/// This should be called before any GPU-accelerated operations to ensure optimal performance
+#[cfg(feature = "gpu-accelerated")]
+pub fn initialize_global_gpu_stream() -> Result<(), String> {
+    let _ = GLOBAL_GPU_STREAM.set(IcicleStream::create().map_err(|e| format!("Failed to create global GPU stream: {:?}", e))?);
+    Ok(())
+}
+
+/// Initialize GPU acceleration with device setup
+/// This is the recommended way to initialize GPU acceleration
+#[cfg(feature = "gpu-accelerated")]
+pub fn initialize_gpu_acceleration(device_type: &str) -> Result<(), String> {
+    // Load and set the backend device
+    try_load_and_set_backend_device(device_type);
+    
+    // Initialize the global stream
+    initialize_global_gpu_stream()?;
+    
+    println!("GPU acceleration initialized successfully with device: {}", device_type);
+    Ok(())
+}
 
 /// load cpu or cuda backend
 pub fn try_load_and_set_backend_device(device_type: &str) {

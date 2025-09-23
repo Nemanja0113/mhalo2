@@ -430,7 +430,7 @@ where
 
         #[cfg(feature = "gpu-accelerated")]
         {
-            best_multiexp_gpu::<E::G1Affine>(&scalars, &self.gpu_g_lagrange[0..size], &IcicleStream::default())
+            best_multiexp_gpu::<E::G1Affine>(&scalars, &self.gpu_g_lagrange[0..size], crate::icicle::get_global_gpu_stream())
         }
         #[cfg(not(feature = "gpu-accelerated"))]
         {
@@ -494,7 +494,7 @@ where
 
         #[cfg(feature = "gpu-accelerated")]
         {
-            best_multiexp_gpu::<E::G1Affine>(&scalars, &self.gpu_g[0..size], &IcicleStream::default())
+            best_multiexp_gpu::<E::G1Affine>(&scalars, &self.gpu_g[0..size], crate::icicle::get_global_gpu_stream())
         }
         #[cfg(not(feature = "gpu-accelerated"))]
         {

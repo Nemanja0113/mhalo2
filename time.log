@@ -1,0 +1,66 @@
+[T] [2025-09-22 15:20:50:620, ezkl::graph] - running output module layout
+[T] [2025-09-22 15:20:51:038, halo2_proofs::plonk::mv_lookup::prover] - compressed_inputs_expressions 98.574388ms
+[T] [2025-09-22 15:20:51:067, halo2_proofs::plonk::mv_lookup::prover] - compressed_table_expression 28.828251ms
+[T] [2025-09-22 15:20:51:077, halo2_proofs::plonk::mv_lookup::prover] - compressed_inputs_expressions 137.055818ms
+[T] [2025-09-22 15:20:51:082, halo2_proofs::plonk::mv_lookup::prover] - compressed_inputs_expressions 142.651267ms
+[T] [2025-09-22 15:20:51:086, halo2_proofs::plonk::mv_lookup::prover] - compressed_inputs_expressions 146.378631ms
+[T] [2025-09-22 15:20:51:087, halo2_proofs::plonk::mv_lookup::prover] - compressed_inputs_expressions 147.406024ms
+[T] [2025-09-22 15:20:51:087, halo2_proofs::plonk::mv_lookup::prover] - compressed_inputs_expressions 147.865202ms
+[T] [2025-09-22 15:20:51:091, halo2_proofs::plonk::mv_lookup::prover] - compressed_inputs_expressions 151.392508ms
+[T] [2025-09-22 15:20:51:092, halo2_proofs::plonk::mv_lookup::prover] - compressed_table_expression 15.571193ms
+[T] [2025-09-22 15:20:51:101, halo2_proofs::plonk::mv_lookup::prover] - compressed_inputs_expressions 161.254529ms
+[T] [2025-09-22 15:20:51:110, halo2_proofs::plonk::mv_lookup::prover] - compressed_table_expression 27.316322ms
+[T] [2025-09-22 15:20:51:111, halo2_proofs::plonk::mv_lookup::prover] - compressed_table_expression 25.367537ms
+[T] [2025-09-22 15:20:51:113, halo2_proofs::plonk::mv_lookup::prover] - compressed_table_expression 26.273857ms
+[T] [2025-09-22 15:20:51:123, halo2_proofs::plonk::mv_lookup::prover] - compressed_table_expression 31.545378ms
+[T] [2025-09-22 15:20:51:125, halo2_proofs::plonk::mv_lookup::prover] - table_index_value_mapping 57.810703ms
+[T] [2025-09-22 15:20:51:136, halo2_proofs::plonk::mv_lookup::prover] - compressed_table_expression 48.842303ms
+[T] [2025-09-22 15:20:51:140, halo2_proofs::plonk::mv_lookup::prover] - table_index_value_mapping 47.5361ms
+[T] [2025-09-22 15:20:51:140, halo2_proofs::plonk::mv_lookup::prover] - compressed_table_expression 38.979827ms
+[T] [2025-09-22 15:20:51:151, halo2_proofs::plonk::mv_lookup::prover] - table_index_value_mapping 28.16133ms
+[T] [2025-09-22 15:20:51:153, halo2_proofs::plonk::mv_lookup::prover] - table_index_value_mapping 43.162135ms
+[T] [2025-09-22 15:20:51:157, halo2_proofs::plonk::mv_lookup::prover] - table_index_value_mapping 45.05803ms
+[T] [2025-09-22 15:20:51:157, halo2_proofs::plonk::mv_lookup::prover] - table_index_value_mapping 43.839031ms
+[T] [2025-09-22 15:20:51:183, halo2_proofs::plonk::mv_lookup::prover] - m_values 57.819296ms
+[T] [2025-09-22 15:20:51:188, halo2_proofs::plonk::mv_lookup::prover] - table_index_value_mapping 51.548363ms
+[T] [2025-09-22 15:20:51:191, halo2_proofs::plonk::mv_lookup::prover] - table_index_value_mapping 51.09261ms
+[T] [2025-09-22 15:20:51:195, halo2_proofs::plonk::mv_lookup::prover] - m_values 55.648647ms
+[T] [2025-09-22 15:20:51:197, halo2_proofs::plonk::mv_lookup::prover] - m_commitment 13.805562ms
+[T] [2025-09-22 15:20:51:206, halo2_proofs::plonk::mv_lookup::prover] - m_commitment 10.689014ms
+[T] [2025-09-22 15:20:51:209, halo2_proofs::plonk::mv_lookup::prover] - m_values 56.262629ms
+[T] [2025-09-22 15:20:51:209, halo2_proofs::plonk::mv_lookup::prover] - m_values 58.690663ms
+[T] [2025-09-22 15:20:51:226, halo2_proofs::plonk::mv_lookup::prover] - m_values 69.271024ms
+[T] [2025-09-22 15:20:51:227, halo2_proofs::plonk::mv_lookup::prover] - m_commitment 17.103202ms
+[T] [2025-09-22 15:20:51:227, halo2_proofs::plonk::mv_lookup::prover] - m_values 70.237205ms
+[T] [2025-09-22 15:20:51:230, halo2_proofs::plonk::mv_lookup::prover] - m_commitment 20.643115ms
+[T] [2025-09-22 15:20:51:246, halo2_proofs::plonk::mv_lookup::prover] - m_commitment 19.149102ms
+[T] [2025-09-22 15:20:51:249, halo2_proofs::plonk::mv_lookup::prover] - m_values 57.964764ms
+[T] [2025-09-22 15:20:51:249, halo2_proofs::plonk::mv_lookup::prover] - m_values 61.043134ms
+[T] [2025-09-22 15:20:51:249, halo2_proofs::plonk::mv_lookup::prover] - m_commitment 22.56528ms
+[T] [2025-09-22 15:20:51:265, halo2_proofs::plonk::mv_lookup::prover] - m_commitment 15.959175ms
+[T] [2025-09-22 15:20:51:268, halo2_proofs::plonk::mv_lookup::prover] - m_commitment 19.065537ms
+[T] [2025-09-22 15:20:51:999, halo2_proofs::plonk::mv_lookup::prover] -  - log_derivatives_diff 154.754293ms
+[T] [2025-09-22 15:20:52:000, halo2_proofs::plonk::mv_lookup::prover] -  - log_derivatives_diff 155.136246ms
+[T] [2025-09-22 15:20:52:000, halo2_proofs::plonk::mv_lookup::prover] -  - log_derivatives_diff 155.522216ms
+[T] [2025-09-22 15:20:52:001, halo2_proofs::plonk::mv_lookup::prover] -  - log_derivatives_diff 156.75834ms
+[T] [2025-09-22 15:20:52:001, halo2_proofs::plonk::mv_lookup::prover] -  - log_derivatives_diff 156.881595ms
+[T] [2025-09-22 15:20:52:001, halo2_proofs::plonk::mv_lookup::prover] -  - log_derivatives_diff 156.932872ms
+[T] [2025-09-22 15:20:52:002, halo2_proofs::plonk::mv_lookup::prover] -  - log_derivatives_diff 156.798181ms
+[T] [2025-09-22 15:20:52:002, halo2_proofs::plonk::mv_lookup::prover] -  - log_derivatives_diff 156.898882ms
+[T] [2025-09-22 15:20:52:019, halo2_proofs::plonk::mv_lookup::prover] -  - phi 17.969272ms
+[T] [2025-09-22 15:20:52:020, halo2_proofs::plonk::mv_lookup::prover] -  - phi 20.159991ms
+[T] [2025-09-22 15:20:52:022, halo2_proofs::plonk::mv_lookup::prover] -  - phi 20.656213ms
+[T] [2025-09-22 15:20:52:022, halo2_proofs::plonk::mv_lookup::prover] -  - phi 20.734862ms
+[T] [2025-09-22 15:20:52:022, halo2_proofs::plonk::mv_lookup::prover] -  - phi 21.174233ms
+[T] [2025-09-22 15:20:52:023, halo2_proofs::plonk::mv_lookup::prover] -  - phi 23.390158ms
+[T] [2025-09-22 15:20:52:023, halo2_proofs::plonk::mv_lookup::prover] -  - phi 22.913341ms
+[T] [2025-09-22 15:20:52:031, halo2_proofs::plonk::mv_lookup::prover] -  - phi 29.063894ms
+[T] [2025-09-22 15:20:52:124, halo2_proofs::plonk::mv_lookup::prover] -  - phi_commitment 100.807401ms
+[T] [2025-09-22 15:20:52:127, halo2_proofs::plonk::mv_lookup::prover] -  - phi_commitment 107.124852ms
+[T] [2025-09-22 15:20:52:130, halo2_proofs::plonk::mv_lookup::prover] -  - phi_commitment 107.86849ms
+[T] [2025-09-22 15:20:52:138, halo2_proofs::plonk::mv_lookup::prover] -  - phi_commitment 118.064322ms
+[T] [2025-09-22 15:20:52:141, halo2_proofs::plonk::mv_lookup::prover] -  - phi_commitment 118.75621ms
+[T] [2025-09-22 15:20:52:141, halo2_proofs::plonk::mv_lookup::prover] -  - phi_commitment 110.528962ms
+[T] [2025-09-22 15:20:52:146, halo2_proofs::plonk::mv_lookup::prover] -  - phi_commitment 123.815875ms
+[T] [2025-09-22 15:20:52:156, halo2_proofs::plonk::mv_lookup::prover] -  - phi_commitment 133.640271ms
+[*] [2025-09-22 15:20:56:039, ezkl::pfsys] - creat_proof end

@@ -335,7 +335,7 @@ impl<F: WithSmallOrderMulGroup<3>> EvaluationDomain<F> {
         #[cfg(feature = "gpu-accelerated")]
         {
             // Perform inverse FFT to obtain the polynomial in coefficient form
-            fft_on_device(&mut a.values, true, &IcicleStream::default());
+            fft_on_device(&mut a.values, true, crate::icicle::get_global_gpu_stream());
         }
 
         #[cfg(not(feature = "gpu-accelerated"))]
@@ -530,7 +530,7 @@ impl<F: WithSmallOrderMulGroup<3>> EvaluationDomain<F> {
 
         #[cfg(feature = "gpu-accelerated")]
         {
-            fft_on_device(&mut a.values, true, &IcicleStream::default());
+            fft_on_device(&mut a.values, true, crate::icicle::get_global_gpu_stream());
         }
         #[cfg(not(feature = "gpu-accelerated"))]
         {
