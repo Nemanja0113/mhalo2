@@ -13,10 +13,85 @@ use icicle_core::{
 };
 use maybe_rayon::iter::IntoParallelRefIterator;
 use maybe_rayon::iter::ParallelIterator;
-use std::{env, mem, sync::OnceLock};
+use std::{env, mem, sync::OnceLock, collections::VecDeque, sync::Mutex};
 
 /// Global flag to track if GPU acceleration has been initialized
 static GPU_INITIALIZED: OnceLock<bool> = OnceLock::new();
+
+/// GPU Memory Pool for efficient device vector allocation
+#[cfg(feature = "gpu-accelerated")]
+struct GPUMemoryPool {
+    // Organize vectors by size ranges for better efficiency
+    small_vectors: Mutex<VecDeque<DeviceVec<ScalarField>>>,    // < 1K elements
+    medium_vectors: Mutex<VecDeque<DeviceVec<ScalarField>>>,   // 1K - 64K elements  
+    large_vectors: Mutex<VecDeque<DeviceVec<ScalarField>>>,    // > 64K elements
+    stream: IcicleStream,
+}
+
+#[cfg(feature = "gpu-accelerated")]
+impl GPUMemoryPool {
+    fn new() -> Self {
+        Self {
+            small_vectors: Mutex::new(VecDeque::new()),
+            medium_vectors: Mutex::new(VecDeque::new()),
+            large_vectors: Mutex::new(VecDeque::new()),
+            stream: IcicleStream::create().expect("Failed to create memory pool stream"),
+        }
+    }
+
+    /// Get a device vector from the appropriate pool or create a new one
+    fn get_device_vec(&self, size: usize) -> DeviceVec<ScalarField> {
+        let (pool, max_pool_size) = if size < 1024 {
+            (&self.small_vectors, 20)
+        } else if size < 65536 {
+            (&self.medium_vectors, 10)
+        } else {
+            (&self.large_vectors, 5)
+        };
+
+        let mut pool_guard = pool.lock().unwrap();
+        
+        // Try to find a suitable vector in the pool
+        if let Some(pos) = pool_guard.iter().position(|vec| vec.len() >= size) {
+            pool_guard.remove(pos).unwrap()
+        } else {
+            // No suitable vector in pool, create a new one
+            // Allocate with some extra space to reduce fragmentation
+            let alloc_size = if size < 1024 {
+                size.max(1024)  // Round up to 1K for small allocations
+            } else if size < 65536 {
+                size.max(65536) // Round up to 64K for medium allocations
+            } else {
+                size // Use exact size for large allocations
+            };
+            
+            DeviceVec::device_malloc_async(alloc_size, &self.stream).unwrap()
+        }
+    }
+
+    /// Return a device vector to the appropriate pool for reuse
+    fn return_device_vec(&self, device_vec: DeviceVec<ScalarField>) {
+        let size = device_vec.len();
+        let (pool, max_pool_size) = if size < 1024 {
+            (&self.small_vectors, 20)
+        } else if size < 65536 {
+            (&self.medium_vectors, 10)
+        } else {
+            (&self.large_vectors, 5)
+        };
+
+        let mut pool_guard = pool.lock().unwrap();
+        
+        // Only keep a reasonable number of vectors in the pool to avoid memory bloat
+        if pool_guard.len() < max_pool_size {
+            pool_guard.push_back(device_vec);
+        }
+        // If pool is full, the vector will be dropped (freed)
+    }
+}
+
+#[cfg(feature = "gpu-accelerated")]
+static GPU_MEMORY_POOL: OnceLock<GPUMemoryPool> = OnceLock::new();
 
 /// Create a GPU stream with optimized settings
 /// This function centralizes stream creation and can be optimized in the future
@@ -32,11 +107,36 @@ pub fn initialize_gpu_acceleration(device_type: &str) -> Result<(), String> {
     // Load and set the backend device
     try_load_and_set_backend_device(device_type);
     
+    // Initialize memory pool
+    let _ = GPU_MEMORY_POOL.set(GPUMemoryPool::new());
+    
     // Mark as initialized
     let _ = GPU_INITIALIZED.set(true);
     
     println!("GPU acceleration initialized successfully with device: {}", device_type);
     Ok(())
+}
+
+/// Get a device vector from the memory pool
+#[cfg(feature = "gpu-accelerated")]
+pub fn get_pooled_device_vec(size: usize) -> DeviceVec<ScalarField> {
+    GPU_MEMORY_POOL.get().unwrap().get_device_vec(size)
+}
+
+/// Return a device vector to the memory pool
+#[cfg(feature = "gpu-accelerated")]
+pub fn return_pooled_device_vec(device_vec: DeviceVec<ScalarField>) {
+    GPU_MEMORY_POOL.get().unwrap().return_device_vec(device_vec);
+}
+
+/// Get memory pool statistics for monitoring
+#[cfg(feature = "gpu-accelerated")]
+pub fn get_memory_pool_stats() -> (usize, usize, usize) {
+    let pool = GPU_MEMORY_POOL.get().unwrap();
+    let small_count = pool.small_vectors.lock().unwrap().len();
+    let medium_count = pool.medium_vectors.lock().unwrap().len();
+    let large_count = pool.large_vectors.lock().unwrap().len();
+    (small_count, medium_count, large_count)
 }
 
 /// Check if GPU acceleration has been initialized
@@ -256,6 +356,32 @@ pub fn device_vec_from_c_scalars<G: Field>(coeffs: &[G], stream: &IcicleStream) 
 
     // Convert from Montgomery representation using the Icicle type's conversion method
     ScalarField::from_mont(&mut icicle_scalars, stream);
+
+    icicle_scalars
+}
+
+/// Optimized device vec from c scalars using memory pool
+#[cfg(feature = "gpu-accelerated")]
+pub fn device_vec_from_c_scalars_pooled<G: Field>(coeffs: &[G], stream: &IcicleStream) -> DeviceVec<ScalarField> {
+    let icicle_scalars = unsafe { &*(coeffs as *const _ as *const [ScalarField]) };
+    let icicle_host_slice = HostSlice::from_slice(icicle_scalars);
+
+    // Use memory pool for allocation
+    let mut icicle_scalars = get_pooled_device_vec(coeffs.len());
+    
+    // Ensure the vector is the right size (pooled vectors might be larger)
+    if icicle_scalars.len() < coeffs.len() {
+        // If pooled vector is too small, get a new one
+        return_pooled_device_vec(icicle_scalars);
+        icicle_scalars = DeviceVec::<ScalarField>::device_malloc_async(coeffs.len(), stream).unwrap();
+    }
+    
+    // Copy only the needed portion
+    let slice_to_copy = &mut icicle_scalars[0..coeffs.len()];
+    slice_to_copy.copy_from_host_async(icicle_host_slice, stream).unwrap();
+
+    // Convert from Montgomery representation
+    ScalarField::from_mont(&mut icicle_scalars[0..coeffs.len()], stream);
 
     icicle_scalars
 }

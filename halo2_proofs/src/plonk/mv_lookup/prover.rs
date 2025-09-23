@@ -262,26 +262,29 @@ impl<C: CurveAffine> Prepared<C> {
         let log_derivatives_diff: Vec<C::Scalar> = {
             #[cfg(feature = "gpu-accelerated")]
             {
-                // Use optimized stream creation
+                // Use optimized stream creation and memory pool
                 let stream = crate::icicle::create_optimized_gpu_stream();
-                let icicle_beta = device_vec_from_c_scalars(&[*beta], &stream);
+                let icicle_beta = crate::icicle::device_vec_from_c_scalars_pooled(&[*beta], &stream);
 
                 // ∑ 1/(φ_i(X))
                 let inputs_log_derivatives = vec![C::Scalar::ZERO; params.n() as usize];
-                let mut d_inputs_log_derivatives = device_vec_from_c_scalars(&inputs_log_derivatives, &stream);
-                let mut d_temp = DeviceVec::device_malloc_async(params.n() as usize, &stream).unwrap();
-                let mut d_m_values = device_vec_from_c_scalars(&self.m_values, &stream);
-                let mut d_compressed_table_expression = device_vec_from_c_scalars(&self.compressed_table_expression, &stream);
+                let mut d_inputs_log_derivatives = crate::icicle::device_vec_from_c_scalars_pooled(&inputs_log_derivatives, &stream);
+                let mut d_temp = crate::icicle::get_pooled_device_vec(params.n() as usize);
+                let mut d_m_values = crate::icicle::device_vec_from_c_scalars_pooled(&self.m_values, &stream);
+                let mut d_compressed_table_expression = crate::icicle::device_vec_from_c_scalars_pooled(&self.compressed_table_expression, &stream);
                 
                 // Batch process all input expressions for better GPU utilization
                 for compressed_input_expression in self.compressed_inputs_expressions.iter() {
                     let icicle_compressed_input_expression = icicle_scalars_from_c_scalars(compressed_input_expression);
                     let h_icicle_compressed_input_expression = HostSlice::from_slice(&icicle_compressed_input_expression);
-                    d_temp.copy_from_host_async(h_icicle_compressed_input_expression, &stream).unwrap();
+                    
+                    // Use only the needed portion of the temp vector
+                    let temp_slice = &mut d_temp[0..compressed_input_expression.len()];
+                    temp_slice.copy_from_host_async(h_icicle_compressed_input_expression, &stream).unwrap();
 
-                    inplace_scalar_add(&mut d_temp, &icicle_beta, &stream);
-                    inplace_invert(&mut d_temp, &stream);
-                    inplace_add(&mut d_inputs_log_derivatives, &d_temp, &stream);
+                    inplace_scalar_add(&mut d_temp[0..compressed_input_expression.len()], &icicle_beta, &stream);
+                    inplace_invert(&mut d_temp[0..compressed_input_expression.len()], &stream);
+                    inplace_add(&mut d_inputs_log_derivatives, &d_temp[0..compressed_input_expression.len()], &stream);
                 }
                 
                 // Final computation steps
@@ -292,6 +295,13 @@ impl<C: CurveAffine> Prepared<C> {
                 inplace_sub(&mut d_inputs_log_derivatives, &d_m_values, &stream);
 
                 let result = c_scalars_from_device_vec(&mut d_inputs_log_derivatives, &stream);
+                
+                // Return device vectors to memory pool for reuse
+                crate::icicle::return_pooled_device_vec(icicle_beta);
+                crate::icicle::return_pooled_device_vec(d_inputs_log_derivatives);
+                crate::icicle::return_pooled_device_vec(d_temp);
+                crate::icicle::return_pooled_device_vec(d_m_values);
+                crate::icicle::return_pooled_device_vec(d_compressed_table_expression);
                 
                 result
             }

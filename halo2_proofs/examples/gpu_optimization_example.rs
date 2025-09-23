@@ -56,6 +56,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         } else {
             println!("⚠ GPU acceleration not properly initialized");
         }
+        
+        // Show initial memory pool stats
+        let (small, medium, large) = icicle::get_memory_pool_stats();
+        println!("📈 Memory pool status: Small={}, Medium={}, Large={}", small, medium, large);
     }
 
     // Setup parameters
@@ -85,8 +89,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         println!("GPU acceleration optimizations applied:");
         println!("- Optimized stream creation (centralized and efficient)");
+        println!("- GPU memory pool for efficient allocation/deallocation");
         println!("- Batch GPU operations for better utilization");
         println!("- Optimized memory allocation patterns");
+        
+        // Show final memory pool stats
+        let (small, medium, large) = icicle::get_memory_pool_stats();
+        println!("📈 Final memory pool status: Small={}, Medium={}, Large={}", small, medium, large);
     }
 
     Ok(())
