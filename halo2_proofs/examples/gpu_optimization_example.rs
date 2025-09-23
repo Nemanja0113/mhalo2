@@ -49,6 +49,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("Initializing GPU acceleration...");
         icicle::initialize_gpu_acceleration("CUDA")?;
         println!("GPU acceleration initialized successfully!");
+        
+        // Verify initialization
+        if icicle::is_gpu_initialized() {
+            println!("✓ GPU acceleration is ready");
+        } else {
+            println!("⚠ GPU acceleration not properly initialized");
+        }
     }
 
     // Setup parameters

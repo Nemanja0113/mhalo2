@@ -13,26 +13,30 @@ use icicle_core::{
 };
 use maybe_rayon::iter::IntoParallelRefIterator;
 use maybe_rayon::iter::ParallelIterator;
-use std::{env, mem, sync::OnceLock};
+use std::{env, mem, sync::OnceLock, thread_local};
 
-/// Global GPU stream for reuse across operations
-static GLOBAL_GPU_STREAM: OnceLock<IcicleStream> = OnceLock::new();
-
-/// Get or create the global GPU stream
-/// This avoids the overhead of creating/destroying streams for each operation
+/// Thread-local GPU stream for reuse across operations
+/// Using thread-local storage since IcicleStream is not Send + Sync
 #[cfg(feature = "gpu-accelerated")]
-pub fn get_global_gpu_stream() -> &'static IcicleStream {
-    GLOBAL_GPU_STREAM.get_or_init(|| {
-        IcicleStream::create().expect("Failed to create global GPU stream")
-    })
+thread_local! {
+    static THREAD_GPU_STREAM: std::cell::RefCell<Option<IcicleStream>> = std::cell::RefCell::new(None);
 }
 
-/// Initialize the global GPU stream (call this once at startup)
-/// This should be called before any GPU-accelerated operations to ensure optimal performance
+/// Global flag to track if GPU acceleration has been initialized
+static GPU_INITIALIZED: OnceLock<bool> = OnceLock::new();
+
+/// Get or create the thread-local GPU stream
+/// This avoids the overhead of creating/destroying streams for each operation
 #[cfg(feature = "gpu-accelerated")]
-pub fn initialize_global_gpu_stream() -> Result<(), String> {
-    let _ = GLOBAL_GPU_STREAM.set(IcicleStream::create().map_err(|e| format!("Failed to create global GPU stream: {:?}", e))?);
-    Ok(())
+pub fn get_global_gpu_stream() -> IcicleStream {
+    THREAD_GPU_STREAM.with(|stream_cell| {
+        let mut stream_opt = stream_cell.borrow_mut();
+        if stream_opt.is_none() {
+            *stream_opt = Some(IcicleStream::create().expect("Failed to create thread-local GPU stream"));
+        }
+        // Clone the stream - IcicleStream should be lightweight to clone
+        stream_opt.as_ref().unwrap().clone()
+    })
 }
 
 /// Initialize GPU acceleration with device setup
@@ -42,11 +46,17 @@ pub fn initialize_gpu_acceleration(device_type: &str) -> Result<(), String> {
     // Load and set the backend device
     try_load_and_set_backend_device(device_type);
     
-    // Initialize the global stream
-    initialize_global_gpu_stream()?;
+    // Mark as initialized
+    let _ = GPU_INITIALIZED.set(true);
     
     println!("GPU acceleration initialized successfully with device: {}", device_type);
     Ok(())
+}
+
+/// Check if GPU acceleration has been initialized
+#[cfg(feature = "gpu-accelerated")]
+pub fn is_gpu_initialized() -> bool {
+    GPU_INITIALIZED.get().copied().unwrap_or(false)
 }
 
 /// load cpu or cuda backend

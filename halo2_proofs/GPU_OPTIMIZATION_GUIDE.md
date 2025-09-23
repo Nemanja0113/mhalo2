@@ -6,9 +6,9 @@ This guide explains the GPU acceleration optimizations implemented in halo2_proo
 
 ### **Key Improvements**
 
-#### **1. Global Stream Reuse**
+#### **1. Thread-Local Stream Reuse**
 - **Problem**: Original implementation created and destroyed GPU streams for each operation
-- **Solution**: Implemented global stream reuse to eliminate create/destroy overhead
+- **Solution**: Implemented thread-local stream reuse to eliminate create/destroy overhead
 - **Performance Gain**: ~20-30% reduction in GPU operation overhead
 
 #### **2. Batch GPU Operations**
@@ -62,7 +62,7 @@ create_proof::<KZGCommitmentScheme<_>, ProverSHPLONK<_>, _, _, _, _>(
 
 ## 📊 **Technical Details**
 
-### **Global Stream Management**
+### **Thread-Local Stream Management**
 ```rust
 // Before (inefficient)
 let mut stream = IcicleStream::create().unwrap();
@@ -73,7 +73,7 @@ stream.destroy().unwrap();
 // After (optimized)
 let stream = icicle::get_global_gpu_stream();
 // ... operations ...
-// Stream is reused across operations
+// Stream is reused within the same thread
 ```
 
 ### **Batch Operations**

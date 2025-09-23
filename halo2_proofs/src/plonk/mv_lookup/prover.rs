@@ -264,34 +264,34 @@ impl<C: CurveAffine> Prepared<C> {
             {
                 // Use global stream to avoid create/destroy overhead
                 let stream = crate::icicle::get_global_gpu_stream();
-                let icicle_beta = device_vec_from_c_scalars(&[*beta], stream);
+                let icicle_beta = device_vec_from_c_scalars(&[*beta], &stream);
 
                 // ∑ 1/(φ_i(X))
                 let inputs_log_derivatives = vec![C::Scalar::ZERO; params.n() as usize];
-                let mut d_inputs_log_derivatives = device_vec_from_c_scalars(&inputs_log_derivatives, stream);
-                let mut d_temp = DeviceVec::device_malloc_async(params.n() as usize, stream).unwrap();
-                let mut d_m_values = device_vec_from_c_scalars(&self.m_values, stream);
-                let mut d_compressed_table_expression = device_vec_from_c_scalars(&self.compressed_table_expression, stream);
+                let mut d_inputs_log_derivatives = device_vec_from_c_scalars(&inputs_log_derivatives, &stream);
+                let mut d_temp = DeviceVec::device_malloc_async(params.n() as usize, &stream).unwrap();
+                let mut d_m_values = device_vec_from_c_scalars(&self.m_values, &stream);
+                let mut d_compressed_table_expression = device_vec_from_c_scalars(&self.compressed_table_expression, &stream);
                 
                 // Batch process all input expressions for better GPU utilization
                 for compressed_input_expression in self.compressed_inputs_expressions.iter() {
                     let icicle_compressed_input_expression = icicle_scalars_from_c_scalars(compressed_input_expression);
                     let h_icicle_compressed_input_expression = HostSlice::from_slice(&icicle_compressed_input_expression);
-                    d_temp.copy_from_host_async(h_icicle_compressed_input_expression, stream).unwrap();
+                    d_temp.copy_from_host_async(h_icicle_compressed_input_expression, &stream).unwrap();
 
-                    inplace_scalar_add(&mut d_temp, &icicle_beta, stream);
-                    inplace_invert(&mut d_temp, stream);
-                    inplace_add(&mut d_inputs_log_derivatives, &d_temp, stream);
+                    inplace_scalar_add(&mut d_temp, &icicle_beta, &stream);
+                    inplace_invert(&mut d_temp, &stream);
+                    inplace_add(&mut d_inputs_log_derivatives, &d_temp, &stream);
                 }
                 
                 // Final computation steps
-                inplace_scalar_add(&mut d_compressed_table_expression, &icicle_beta, stream);
-                inplace_invert(&mut d_compressed_table_expression, stream);
+                inplace_scalar_add(&mut d_compressed_table_expression, &icicle_beta, &stream);
+                inplace_invert(&mut d_compressed_table_expression, &stream);
                         
-                inplace_mul(&mut d_m_values, &d_compressed_table_expression, stream);
-                inplace_sub(&mut d_inputs_log_derivatives, &d_m_values, stream);
+                inplace_mul(&mut d_m_values, &d_compressed_table_expression, &stream);
+                inplace_sub(&mut d_inputs_log_derivatives, &d_m_values, &stream);
 
-                let result = c_scalars_from_device_vec(&mut d_inputs_log_derivatives, stream);
+                let result = c_scalars_from_device_vec(&mut d_inputs_log_derivatives, &stream);
                 
                 result
             }
@@ -450,7 +450,7 @@ impl<C: CurveAffine> Prepared<C> {
             #[cfg(feature = "gpu-accelerated")]
             {
                 let stream = crate::icicle::get_global_gpu_stream();
-                let commitment = params.commit_lagrange_with_stream(&phi, grand_sum_blind, stream).to_affine();
+                let commitment = params.commit_lagrange_with_stream(&phi, grand_sum_blind, &stream).to_affine();
                 commitment
             }
             #[cfg(not(feature = "gpu-accelerated"))]
@@ -467,8 +467,8 @@ impl<C: CurveAffine> Prepared<C> {
             #[cfg(feature = "gpu-accelerated")]
             {
                 let stream = crate::icicle::get_global_gpu_stream();
-                let m_poly = vk.domain.lagrange_to_coeff_stream(self.m_values, stream);
-                let phi_poly = vk.domain.lagrange_to_coeff_stream(phi, stream);
+                let m_poly = vk.domain.lagrange_to_coeff_stream(self.m_values, &stream);
+                let phi_poly = vk.domain.lagrange_to_coeff_stream(phi, &stream);
                 (m_poly, phi_poly)
             }
             #[cfg(not(feature = "gpu-accelerated"))]
