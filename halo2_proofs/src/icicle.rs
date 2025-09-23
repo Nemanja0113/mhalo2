@@ -19,12 +19,13 @@ use std::{env, mem, sync::OnceLock, collections::VecDeque, sync::Mutex};
 static GPU_INITIALIZED: OnceLock<bool> = OnceLock::new();
 
 /// GPU Memory Pool for efficient device vector allocation
+/// Using thread-local storage to avoid Send + Sync issues with IcicleStream
 #[cfg(feature = "gpu-accelerated")]
 struct GPUMemoryPool {
     // Organize vectors by size ranges for better efficiency
-    small_vectors: Mutex<VecDeque<DeviceVec<ScalarField>>>,    // < 1K elements
-    medium_vectors: Mutex<VecDeque<DeviceVec<ScalarField>>>,   // 1K - 64K elements  
-    large_vectors: Mutex<VecDeque<DeviceVec<ScalarField>>>,    // > 64K elements
+    small_vectors: VecDeque<DeviceVec<ScalarField>>,    // < 1K elements
+    medium_vectors: VecDeque<DeviceVec<ScalarField>>,   // 1K - 64K elements  
+    large_vectors: VecDeque<DeviceVec<ScalarField>>,    // > 64K elements
     stream: IcicleStream,
 }
 
@@ -32,28 +33,26 @@ struct GPUMemoryPool {
 impl GPUMemoryPool {
     fn new() -> Self {
         Self {
-            small_vectors: Mutex::new(VecDeque::new()),
-            medium_vectors: Mutex::new(VecDeque::new()),
-            large_vectors: Mutex::new(VecDeque::new()),
+            small_vectors: VecDeque::new(),
+            medium_vectors: VecDeque::new(),
+            large_vectors: VecDeque::new(),
             stream: IcicleStream::create().expect("Failed to create memory pool stream"),
         }
     }
 
     /// Get a device vector from the appropriate pool or create a new one
-    fn get_device_vec(&self, size: usize) -> DeviceVec<ScalarField> {
+    fn get_device_vec(&mut self, size: usize) -> DeviceVec<ScalarField> {
         let (pool, max_pool_size) = if size < 1024 {
-            (&self.small_vectors, 20)
+            (&mut self.small_vectors, 20)
         } else if size < 65536 {
-            (&self.medium_vectors, 10)
+            (&mut self.medium_vectors, 10)
         } else {
-            (&self.large_vectors, 5)
+            (&mut self.large_vectors, 5)
         };
-
-        let mut pool_guard = pool.lock().unwrap();
         
         // Try to find a suitable vector in the pool
-        if let Some(pos) = pool_guard.iter().position(|vec| vec.len() >= size) {
-            pool_guard.remove(pos).unwrap()
+        if let Some(pos) = pool.iter().position(|vec| vec.len() >= size) {
+            pool.remove(pos).unwrap()
         } else {
             // No suitable vector in pool, create a new one
             // Allocate with some extra space to reduce fragmentation
@@ -70,28 +69,33 @@ impl GPUMemoryPool {
     }
 
     /// Return a device vector to the appropriate pool for reuse
-    fn return_device_vec(&self, device_vec: DeviceVec<ScalarField>) {
+    fn return_device_vec(&mut self, device_vec: DeviceVec<ScalarField>) {
         let size = device_vec.len();
         let (pool, max_pool_size) = if size < 1024 {
-            (&self.small_vectors, 20)
+            (&mut self.small_vectors, 20)
         } else if size < 65536 {
-            (&self.medium_vectors, 10)
+            (&mut self.medium_vectors, 10)
         } else {
-            (&self.large_vectors, 5)
+            (&mut self.large_vectors, 5)
         };
-
-        let mut pool_guard = pool.lock().unwrap();
         
         // Only keep a reasonable number of vectors in the pool to avoid memory bloat
-        if pool_guard.len() < max_pool_size {
-            pool_guard.push_back(device_vec);
+        if pool.len() < max_pool_size {
+            pool.push_back(device_vec);
         }
         // If pool is full, the vector will be dropped (freed)
+    }
+
+    /// Get memory pool statistics
+    fn get_stats(&self) -> (usize, usize, usize) {
+        (self.small_vectors.len(), self.medium_vectors.len(), self.large_vectors.len())
     }
 }
 
 #[cfg(feature = "gpu-accelerated")]
-static GPU_MEMORY_POOL: OnceLock<GPUMemoryPool> = OnceLock::new();
+thread_local! {
+    static THREAD_GPU_MEMORY_POOL: std::cell::RefCell<Option<GPUMemoryPool>> = std::cell::RefCell::new(None);
+}
 
 /// Create a GPU stream with optimized settings
 /// This function centralizes stream creation and can be optimized in the future
@@ -107,8 +111,13 @@ pub fn initialize_gpu_acceleration(device_type: &str) -> Result<(), String> {
     // Load and set the backend device
     try_load_and_set_backend_device(device_type);
     
-    // Initialize memory pool
-    let _ = GPU_MEMORY_POOL.set(GPUMemoryPool::new());
+    // Initialize thread-local memory pool
+    THREAD_GPU_MEMORY_POOL.with(|pool_cell| {
+        let mut pool_opt = pool_cell.borrow_mut();
+        if pool_opt.is_none() {
+            *pool_opt = Some(GPUMemoryPool::new());
+        }
+    });
     
     // Mark as initialized
     let _ = GPU_INITIALIZED.set(true);
@@ -120,23 +129,38 @@ pub fn initialize_gpu_acceleration(device_type: &str) -> Result<(), String> {
 /// Get a device vector from the memory pool
 #[cfg(feature = "gpu-accelerated")]
 pub fn get_pooled_device_vec(size: usize) -> DeviceVec<ScalarField> {
-    GPU_MEMORY_POOL.get().unwrap().get_device_vec(size)
+    THREAD_GPU_MEMORY_POOL.with(|pool_cell| {
+        let mut pool_opt = pool_cell.borrow_mut();
+        if pool_opt.is_none() {
+            *pool_opt = Some(GPUMemoryPool::new());
+        }
+        pool_opt.as_mut().unwrap().get_device_vec(size)
+    })
 }
 
 /// Return a device vector to the memory pool
 #[cfg(feature = "gpu-accelerated")]
 pub fn return_pooled_device_vec(device_vec: DeviceVec<ScalarField>) {
-    GPU_MEMORY_POOL.get().unwrap().return_device_vec(device_vec);
+    THREAD_GPU_MEMORY_POOL.with(|pool_cell| {
+        let mut pool_opt = pool_cell.borrow_mut();
+        if pool_opt.is_none() {
+            *pool_opt = Some(GPUMemoryPool::new());
+        }
+        pool_opt.as_mut().unwrap().return_device_vec(device_vec);
+    });
 }
 
 /// Get memory pool statistics for monitoring
 #[cfg(feature = "gpu-accelerated")]
 pub fn get_memory_pool_stats() -> (usize, usize, usize) {
-    let pool = GPU_MEMORY_POOL.get().unwrap();
-    let small_count = pool.small_vectors.lock().unwrap().len();
-    let medium_count = pool.medium_vectors.lock().unwrap().len();
-    let large_count = pool.large_vectors.lock().unwrap().len();
-    (small_count, medium_count, large_count)
+    THREAD_GPU_MEMORY_POOL.with(|pool_cell| {
+        let pool_opt = pool_cell.borrow();
+        if let Some(pool) = pool_opt.as_ref() {
+            pool.get_stats()
+        } else {
+            (0, 0, 0)
+        }
+    })
 }
 
 /// Check if GPU acceleration has been initialized
