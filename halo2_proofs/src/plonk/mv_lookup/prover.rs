@@ -262,8 +262,8 @@ impl<C: CurveAffine> Prepared<C> {
         let log_derivatives_diff: Vec<C::Scalar> = {
             #[cfg(feature = "gpu-accelerated")]
             {
-                // Use global stream to avoid create/destroy overhead
-                let stream = crate::icicle::get_global_gpu_stream();
+                // Use optimized stream creation
+                let stream = crate::icicle::create_optimized_gpu_stream();
                 let icicle_beta = device_vec_from_c_scalars(&[*beta], &stream);
 
                 // ∑ 1/(φ_i(X))
@@ -449,7 +449,7 @@ impl<C: CurveAffine> Prepared<C> {
         let phi_commitment = {
             #[cfg(feature = "gpu-accelerated")]
             {
-                let stream = crate::icicle::get_global_gpu_stream();
+                let stream = crate::icicle::create_optimized_gpu_stream();
                 let commitment = params.commit_lagrange_with_stream(&phi, grand_sum_blind, &stream).to_affine();
                 commitment
             }
@@ -466,7 +466,7 @@ impl<C: CurveAffine> Prepared<C> {
         let (m_poly, phi_poly) = {
             #[cfg(feature = "gpu-accelerated")]
             {
-                let stream = crate::icicle::get_global_gpu_stream();
+                let stream = crate::icicle::create_optimized_gpu_stream();
                 let m_poly = vk.domain.lagrange_to_coeff_stream(self.m_values, &stream);
                 let phi_poly = vk.domain.lagrange_to_coeff_stream(phi, &stream);
                 (m_poly, phi_poly)

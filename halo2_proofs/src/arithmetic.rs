@@ -69,7 +69,7 @@ pub fn best_fft<Scalar: Field + ff::PrimeField, G: FftGroup<Scalar> + ff::PrimeF
 #[cfg(feature = "gpu-accelerated")]
     if !icicle::should_use_cpu_fft(scalars.len()) && icicle::is_gpu_supported_field(&omega)
     {
-        let stream = icicle::get_global_gpu_stream();
+        let stream = icicle::create_optimized_gpu_stream();
         icicle::fft_on_device::<Scalar, G>(scalars, inverse, &stream);
         return;
     }

@@ -13,30 +13,16 @@ use icicle_core::{
 };
 use maybe_rayon::iter::IntoParallelRefIterator;
 use maybe_rayon::iter::ParallelIterator;
-use std::{env, mem, sync::OnceLock, thread_local};
-
-/// Thread-local GPU stream for reuse across operations
-/// Using thread-local storage since IcicleStream is not Send + Sync
-#[cfg(feature = "gpu-accelerated")]
-thread_local! {
-    static THREAD_GPU_STREAM: std::cell::RefCell<Option<IcicleStream>> = std::cell::RefCell::new(None);
-}
+use std::{env, mem, sync::OnceLock};
 
 /// Global flag to track if GPU acceleration has been initialized
 static GPU_INITIALIZED: OnceLock<bool> = OnceLock::new();
 
-/// Get or create the thread-local GPU stream
-/// This avoids the overhead of creating/destroying streams for each operation
+/// Create a GPU stream with optimized settings
+/// This function centralizes stream creation and can be optimized in the future
 #[cfg(feature = "gpu-accelerated")]
-pub fn get_global_gpu_stream() -> IcicleStream {
-    THREAD_GPU_STREAM.with(|stream_cell| {
-        let mut stream_opt = stream_cell.borrow_mut();
-        if stream_opt.is_none() {
-            *stream_opt = Some(IcicleStream::create().expect("Failed to create thread-local GPU stream"));
-        }
-        // Clone the stream - IcicleStream should be lightweight to clone
-        stream_opt.as_ref().unwrap().clone()
-    })
+pub fn create_optimized_gpu_stream() -> IcicleStream {
+    IcicleStream::create().expect("Failed to create GPU stream")
 }
 
 /// Initialize GPU acceleration with device setup

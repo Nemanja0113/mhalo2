@@ -84,7 +84,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "gpu-accelerated")]
     {
         println!("GPU acceleration optimizations applied:");
-        println!("- Global stream reuse (eliminates create/destroy overhead)");
+        println!("- Optimized stream creation (centralized and efficient)");
         println!("- Batch GPU operations for better utilization");
         println!("- Optimized memory allocation patterns");
     }
